@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "language": "Ghanaian Sign Language",
+  "mode": "isolated_sign",
+  "labels": [
+    "YES",
+    "NO",
+    "PLEASE",
+    "WAIT",
+    "STOP",
+    "WATER",
+    "EAT",
+    "HOSPITAL",
+    "PAIN_OR_HURT",
+    "TOILET",
+    "MOTHER",
+    "WHERE",
+    "WHAT",
+    "I_OR_ME",
+    "YOU",
+    "BAD",
+    "DOCTOR",
+    "MEDICINE_OR_DRUG",
+    "SICK",
+    "CALL"
+  ]
+}

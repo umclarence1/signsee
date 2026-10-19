@@ -6,6 +6,7 @@ import 'package:signify_ai/features/settings/application/app_settings_controller
 import 'package:signify_ai/features/settings/data/app_settings_repository.dart';
 import 'package:signify_ai/features/settings/domain/app_settings.dart';
 import 'package:signify_ai/features/communication/domain/sign_recognition.dart';
+import 'package:signify_ai/features/communication/domain/gsl_sign.dart';
 import 'package:signify_ai/features/communication/presentation/widgets/sign_camera_panel.dart';
 
 Future<AppSettingsController> createSettings({
@@ -118,7 +119,9 @@ void main() {
     expect(find.text('Your conversation will appear here.'), findsOneWidget);
   });
 
-  testWidgets('communicate switches to sign camera setup', (tester) async {
+  testWidgets('communicate opens GSL dictionary and experimental camera', (
+    tester,
+  ) async {
     final settings = await createSettings();
     await tester.pumpWidget(ClarityBridgeApp(settings: settings));
     await tester.tap(find.text('Communicate'));
@@ -126,10 +129,45 @@ void main() {
 
     await tester.tap(find.text('Sign'));
     await tester.pumpAndSettle();
+    expect(find.text('Starter dictionary (${starterGslSigns.length} signs)'), findsOneWidget);
+    expect(find.byKey(const Key('gsl-search-field')), findsOneWidget);
+
+    await tester.tap(find.text('Camera — Experimental'));
+    await tester.pumpAndSettle();
     expect(find.text('Camera is off'), findsOneWidget);
     expect(find.text('Set up camera'), findsOneWidget);
     expect(find.text('Ghanaian Sign Language'), findsOneWidget);
     expect(find.textContaining('Recognition will activate'), findsOneWidget);
+  });
+
+  testWidgets('typed message opens matching GSL signs and warns on gaps', (
+    tester,
+  ) async {
+    final settings = await createSettings();
+    await tester.pumpWidget(ClarityBridgeApp(settings: settings));
+    await tester.tap(find.text('Communicate'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('communication-message-field')),
+      'please dance',
+    );
+    await tester.pump();
+    await tester.drag(
+      find.byKey(const PageStorageKey<String>('Communicate')),
+      const Offset(0, -350),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('show-in-gsl-button')));
+    await tester.pump();
+
+    expect(find.text('Starter dictionary (${starterGslSigns.length} signs)'), findsOneWidget);
+    expect(find.textContaining('Not available yet: dance'), findsOneWidget);
+  });
+
+  test('GSL matcher maps aliases and preserves unsupported words', () {
+    final result = matchStarterGsl('I need food and water');
+    expect(result.signs.map((sign) => sign.gloss), ['I_OR_ME', 'EAT', 'WATER']);
+    expect(result.unsupportedWords, ['need', 'and']);
   });
 
   testWidgets('sign recognition status exposes processing and error states', (
@@ -181,6 +219,28 @@ void main() {
     expect(find.text('Help'), findsOneWidget);
     expect(find.text('Confidence: 54%'), findsOneWidget);
     expect(find.textContaining('Low confidence'), findsOneWidget);
+    expect(find.byKey(const Key('speak-sign-result')), findsNothing);
+  });
+
+  testWidgets('sign result can be spoken when a speaker is provided', (
+    tester,
+  ) async {
+    String? spoken;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SignRecognitionStatusCard(
+            state: SignCameraState.result,
+            result: const SignRecognition(text: 'Water', confidence: 0.9),
+            onRetry: () {},
+            onSpeak: (text) => spoken = text,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('speak-sign-result')));
+    expect(spoken, 'Water');
   });
 
   testWidgets('communicate exposes separate input and output languages', (

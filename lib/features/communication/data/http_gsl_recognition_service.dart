@@ -54,6 +54,15 @@ class HttpGslRecognitionService implements GslRecognitionService {
       );
     }
 
+    final gloss = decoded['gloss']?.toString();
+    if (gloss == 'UNKNOWN' || confidence <= 0) {
+      throw GslRecognitionException(
+        text.toLowerCase().contains('no hands')
+            ? 'No hands were detected. Keep both hands and your upper body in view.'
+            : 'That sign was not recognized. Please try again.',
+      );
+    }
+
     return SignRecognition(
       text: text,
       gloss: decoded['gloss']?.toString(),

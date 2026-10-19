@@ -6,10 +6,13 @@ import '../data/http_gsl_recognition_service.dart';
 import '../domain/conversation_message.dart';
 import '../domain/speech_service.dart';
 import 'widgets/conversation_transcript.dart';
+import 'widgets/gsl_dictionary_panel.dart';
 import 'widgets/sign_camera_panel.dart';
 import 'widgets/speech_composer.dart';
 
 enum CommunicationMode { speechAndText, sign }
+
+enum SignMode { dictionary, camera }
 
 class CommunicationScreen extends StatefulWidget {
   const CommunicationScreen({super.key});
@@ -20,6 +23,8 @@ class CommunicationScreen extends StatefulWidget {
 
 class _CommunicationScreenState extends State<CommunicationScreen> {
   var _mode = CommunicationMode.speechAndText;
+  var _signMode = SignMode.dictionary;
+  var _gslQuery = '';
   final SpeechService _speechService = GhanaNlpSpeechService();
   final _gslService = HttpGslRecognitionService();
   final _messages = <ConversationMessage>[];
@@ -86,6 +91,14 @@ class _CommunicationScreenState extends State<CommunicationScreen> {
       );
   }
 
+  void _showInGsl(String text) {
+    setState(() {
+      _gslQuery = text;
+      _signMode = SignMode.dictionary;
+      _mode = CommunicationMode.sign;
+    });
+  }
+
   Future<void> _speak(String text) async {
     setState(() => _isProcessing = true);
     try {
@@ -102,6 +115,24 @@ class _CommunicationScreenState extends State<CommunicationScreen> {
       _showMessage(error.message);
     } catch (_) {
       _showMessage('Unable to generate speech. Check your connection.');
+    } finally {
+      if (mounted) setState(() => _isProcessing = false);
+    }
+  }
+
+  Future<void> _speakSign(String text) async {
+    _addMessage(text);
+    setState(() => _isProcessing = true);
+    try {
+      await _speechService.translateAndSpeak(
+        text: text,
+        sourceLanguage: 'eng',
+        targetLanguage: _outputLanguage,
+      );
+    } on SpeechServiceException catch (error) {
+      _showMessage(error.message);
+    } catch (_) {
+      _showMessage('Unable to speak the sign. Check your connection.');
     } finally {
       if (mounted) setState(() => _isProcessing = false);
     }
@@ -133,6 +164,9 @@ class _CommunicationScreenState extends State<CommunicationScreen> {
         language: _inputLanguage,
       );
       _addMessage(transcription, speaker: ConversationSpeaker.other);
+      if (_inputLanguage == 'eng' && transcription.trim().isNotEmpty) {
+        _showInGsl(transcription);
+      }
     } on SpeechServiceException catch (error) {
       _showMessage(error.message);
     } catch (_) {
@@ -222,6 +256,7 @@ class _CommunicationScreenState extends State<CommunicationScreen> {
               onSend: _addMessage,
               onListen: _toggleListening,
               onSpeak: _speak,
+              onShowInGsl: _showInGsl,
               isRecording: _isRecording,
               isProcessing: _isProcessing,
             ),
@@ -232,8 +267,38 @@ class _CommunicationScreenState extends State<CommunicationScreen> {
                   ? null
                   : () => setState(_messages.clear),
             ),
-          ] else
-            SignCameraPanel(recognitionService: _gslService),
+          ] else ...[
+            SegmentedButton<SignMode>(
+              segments: const [
+                ButtonSegment(
+                  value: SignMode.dictionary,
+                  icon: Icon(Icons.video_library_rounded),
+                  label: Text('Dictionary'),
+                ),
+                ButtonSegment(
+                  value: SignMode.camera,
+                  icon: Icon(Icons.videocam_rounded),
+                  label: Text('Camera — Experimental'),
+                ),
+              ],
+              selected: {_signMode},
+              showSelectedIcon: false,
+              onSelectionChanged: (selection) {
+                setState(() => _signMode = selection.first);
+              },
+            ),
+            const SizedBox(height: 16),
+            if (_signMode == SignMode.dictionary)
+              GslDictionaryPanel(
+                key: ValueKey('gsl-dictionary-$_gslQuery'),
+                initialQuery: _gslQuery,
+              )
+            else
+              SignCameraPanel(
+                recognitionService: _gslService,
+                onSpeak: _speakSign,
+              ),
+          ],
         ],
       ),
     );

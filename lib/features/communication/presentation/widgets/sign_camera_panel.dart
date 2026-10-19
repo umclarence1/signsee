@@ -14,9 +14,14 @@ enum SignCameraState {
 }
 
 class SignCameraPanel extends StatefulWidget {
-  const SignCameraPanel({required this.recognitionService, super.key});
+  const SignCameraPanel({
+    required this.recognitionService,
+    this.onSpeak,
+    super.key,
+  });
 
   final GslRecognitionService recognitionService;
+  final ValueChanged<String>? onSpeak;
 
   @override
   State<SignCameraPanel> createState() => _SignCameraPanelState();
@@ -170,6 +175,7 @@ class _SignCameraPanelState extends State<SignCameraPanel> {
           state: _state,
           result: _result,
           error: _error,
+          onSpeak: widget.onSpeak,
           onRetry: cameraReady
               ? () => setState(() {
                   _state = SignCameraState.ready;
@@ -298,9 +304,11 @@ class SignRecognitionStatusCard extends StatelessWidget {
     required this.onRetry,
     this.result,
     this.error,
+    this.onSpeak,
     super.key,
   });
 
+  final ValueChanged<String>? onSpeak;
   final SignCameraState state;
   final SignRecognition? result;
   final String? error;
@@ -367,6 +375,15 @@ class SignRecognitionStatusCard extends StatelessWidget {
                   const SizedBox(height: 8),
                   const Text(
                     'Low confidence—please confirm the result or record the sign again.',
+                  ),
+                ],
+                if (onSpeak != null) ...[
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    key: const Key('speak-sign-result'),
+                    onPressed: () => onSpeak!(result!.text),
+                    icon: const Icon(Icons.volume_up_rounded),
+                    label: const Text('Speak this sign'),
                   ),
                 ],
               ],

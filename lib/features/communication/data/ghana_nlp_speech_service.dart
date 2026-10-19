@@ -149,8 +149,11 @@ class GhanaNlpSpeechService implements SpeechService {
     required String sourceLanguage,
     required String targetLanguage,
   }) async {
-    _requireConfiguration();
     if (text.trim().isEmpty) return '';
+    // Plain English speech uses the device voice and needs no API key.
+    if (sourceLanguage != 'eng' || targetLanguage != 'eng') {
+      _requireConfiguration();
+    }
     final translatedText = await _translate(
       text: text.trim(),
       sourceLanguage: sourceLanguage,

@@ -5,6 +5,7 @@ class SpeechComposer extends StatefulWidget {
     required this.onSend,
     required this.onListen,
     required this.onSpeak,
+    required this.onShowInGsl,
     required this.isRecording,
     required this.isProcessing,
     super.key,
@@ -13,6 +14,7 @@ class SpeechComposer extends StatefulWidget {
   final ValueChanged<String> onSend;
   final VoidCallback onListen;
   final ValueChanged<String> onSpeak;
+  final ValueChanged<String> onShowInGsl;
   final bool isRecording;
   final bool isProcessing;
 
@@ -98,6 +100,14 @@ class _SpeechComposerState extends State<SpeechComposer> {
                       : null,
                   icon: const Icon(Icons.volume_up_rounded),
                   label: Text(widget.isProcessing ? 'Working…' : 'Speak text'),
+                ),
+                OutlinedButton.icon(
+                  key: const Key('show-in-gsl-button'),
+                  onPressed: _hasText && !widget.isProcessing
+                      ? () => widget.onShowInGsl(_controller.text.trim())
+                      : null,
+                  icon: const Icon(Icons.sign_language_rounded),
+                  label: const Text('Show in GSL'),
                 ),
               ],
             ),
